@@ -1,8 +1,6 @@
 import argparse
-import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import torch
 from torch.utils.data import DataLoader
 from torchvision.datasets import ImageFolder
@@ -35,7 +33,7 @@ def main():
         dataset = ImageFolder(args.data_root, transform=downstream_transform(False))
     if dataset.classes != checkpoint["classes"]:
         raise ValueError("测试集类别顺序与训练 checkpoint 不一致。")
-    model = MHMT(checkpoint["species"], checkpoint["use_head"], checkpoint["use_tail"])
+    model = MHMT(checkpoint["species"], checkpoint["ablation"])
     model.load_state_dict(checkpoint["state_dict"], strict=True)
     model.to(device)
     metrics = evaluate(model, DataLoader(dataset, batch_size=args.batch_size), device, dataset.classes)

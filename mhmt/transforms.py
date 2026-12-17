@@ -19,8 +19,6 @@ def downstream_transform(training=False):
 
 
 class ContrastiveViews:
-
-
     def __init__(self):
         self.transform = T.Compose([
             T.Resize(256, interpolation=InterpolationMode.LANCZOS),

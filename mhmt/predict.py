@@ -1,8 +1,6 @@
 import argparse
-import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import torch
 from PIL import Image
 
@@ -21,7 +19,7 @@ def main():
     if checkpoint.get("stage") != "downstream":
         raise ValueError("预测需要本版本生成的下游 checkpoint。")
     device = choose_device(args.device)
-    model = MHMT(checkpoint["species"], checkpoint["use_head"], checkpoint["use_tail"])
+    model = MHMT(checkpoint["species"], checkpoint["ablation"])
     model.load_state_dict(checkpoint["state_dict"], strict=True)
     model.to(device).eval()
     with Image.open(args.image) as image:

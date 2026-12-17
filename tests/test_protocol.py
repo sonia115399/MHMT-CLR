@@ -11,7 +11,8 @@ from torch.utils.data import DataLoader, TensorDataset
 
 from mhmt.data import make_datasets
 from mhmt.engine import info_nce_loss, summarize, train_branch
-from mhmt.models import MHMT, SourceModel
+from mhmt.models import ABLATIONS, MHMT, SourceModel, SqueezeExcitation
+from mhmt.train import TrainingBatches
 from mhmt.transforms import ContrastiveViews, downstream_transform
 
 torch.set_num_threads(1)
@@ -37,11 +38,37 @@ def test_paper_shapes_and_frozen_encoder(species, classes):
         assert torch.equal(value, before[name])
 
 
-@pytest.mark.parametrize("head,tail", [(False, False), (False, True), (True, False), (True, True)])
-def test_ablation_forward(head, tail):
-    model = MHMT("tea", head, tail).eval()
+@pytest.mark.parametrize("ablation", ABLATIONS)
+def test_ablation_forward(ablation):
+    model = MHMT("tea", ablation).eval()
     with torch.no_grad():
-        assert model(torch.randn(2, 3, 256, 256)).shape == (2, 8)
+        images = torch.randn(2, 3, 256, 256)
+        size = 256 if ablation in ("no-head", "no-head-tail") else 128
+        assert model.head(images).shape == (2, 3, size, size)
+        assert model(images).shape == (2, 8)
+
+
+@pytest.mark.parametrize("species,head,tail,total,se,plain,mlp", [
+    ("corn", 11657, 3574916, 14763085, 1, 11646, 3575059),
+    ("datepalm", 11657, 664323, 11852492, 1, 11646, 664095),
+    ("tea", 1945, 664648, 11843105, 2, 1944, 664804),
+])
+def test_table6_controls_and_table7_counts(species, head, tail, total, se, plain, mlp):
+    def count(module):
+        return sum(p.numel() for p in module.parameters())
+
+    full = MHMT(species)
+    assert isinstance(full.head.layers[se], SqueezeExcitation)
+    assert (count(full.head), count(full.encoder), count(full.tail)) == (head, 11176512, tail)
+    assert count(full) == total
+    assert count(MHMT(species, "plain-head").head) == plain
+    assert count(MHMT(species, "matched-mlp").tail) == mlp
+
+
+def test_corn_final_batch_uses_every_training_image():
+    batches = list(TrainingBatches(2465, 32, 42))
+    assert [len(b) for b in batches[-2:]] == [31, 2]
+    assert sorted(i for b in batches for i in b) == list(range(2465))
 
 
 def test_info_nce_positive_pair_and_gradient():
@@ -77,7 +104,7 @@ def test_stratified_folders_and_fixed_test_set(tmp_path):
             folder.mkdir(parents=True)
             for i in range(5):
                 Image.new("RGB", (300, 260), color=(i * 20, 100, 50)).save(folder / f"{i}.png")
-    datasets, classes = make_datasets(tmp_path, seed=42)
+    datasets, classes = make_datasets(tmp_path, species="datepalm", seed=42)
     assert classes == ["a", "b"]
     assert len(datasets["train"]) == 8
     assert sorted(y for _, y in datasets["val"].samples) == [0, 1]
@@ -85,8 +112,8 @@ def test_stratified_folders_and_fixed_test_set(tmp_path):
     assert set(datasets["train"].samples).isdisjoint(datasets["val"].samples)
     first = datasets["val"][0][0]
     assert torch.equal(first, datasets["val"][0][0])
-    repeat, _ = make_datasets(tmp_path, seed=42)
-    alternate, _ = make_datasets(tmp_path, seed=123)
+    repeat, _ = make_datasets(tmp_path, species="datepalm", seed=42)
+    alternate, _ = make_datasets(tmp_path, species="datepalm", seed=123)
     assert repeat["train"].samples == datasets["train"].samples
     assert alternate["train"].samples != datasets["train"].samples
     assert alternate["test"].samples == datasets["test"].samples

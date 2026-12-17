@@ -43,8 +43,9 @@ class SourceDataset(Dataset):
         return images, target
 
 
-def pretrain_main(method):
-    parser = argparse.ArgumentParser(description=f"{'SimCLR' if method == 'clr' else '监督'}番茄源域预训练")
+def main():
+    parser = argparse.ArgumentParser(description="Tomato pretraining for MHMT-CLR and MHMT-Net")
+    parser.add_argument("--method", choices=("clr", "net"), required=True)
     parser.add_argument("--data-root", required=True, type=Path)
     parser.add_argument("--output-dir", required=True, type=Path)
     parser.add_argument("--config", type=Path, default=ROOT / "configs/paper.json")
@@ -54,6 +55,7 @@ def pretrain_main(method):
     parser.add_argument("--device", default="auto", choices=("auto", "cpu", "cuda", "mps"))
     parser.add_argument("--strict-paper-source", action="store_true", help="额外检查源域 10 类、每类 1100 张")
     args = parser.parse_args()
+    method = args.method
     config = json.loads(args.config.read_text(encoding="utf-8"))["pretrain"][method]
     if args.epochs is not None:
         config["epochs"] = args.epochs
@@ -111,3 +113,7 @@ def pretrain_main(method):
         torch.save({**metadata, "state_dict": model.state_dict(), "epoch": epoch + 1},
                    args.output_dir / "source.pth")
         save_json(args.output_dir / "history.json", history)
+
+
+if __name__ == "__main__":
+    main()

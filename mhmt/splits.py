@@ -22,24 +22,21 @@ CORN_CLASSES = ("Common Rust", "Gray Spot", "Healthy", "Leaf Blight")
 CORN_DIGEST = "5ef41a48ae909ad65d7605fd7be4f102631e7e1d4c27c941cba47c1ecbabb360"
 
 
-def split_train_val_indices(labels, seed, val_split=0.2, stratified=True):
-    """按类抽取验证样本，保留原脚本可选的整池打乱模式。"""
-    if not 0 < val_split < 1:
-        raise ValueError("验证比例必须介于 0 和 1 之间。")
+def split_train_val_indices(labels, seed):
+    """从每个类别中抽取约 20% 的图像作为验证集。"""
     grouped = defaultdict(list)
     for i, label in enumerate(labels):
-        grouped[label if stratified else 0].append(i)
+        grouped[label].append(i)
     rng = random.Random(seed)
     train, val = [], []
     for label in sorted(grouped):
         indices = grouped[label]
         rng.shuffle(indices)
-        n = min(len(indices) - 1, max(1, round(len(indices) * val_split)))
+        n = min(len(indices) - 1, max(1, round(len(indices) * 0.2)))
         val.extend(indices[:n])
         train.extend(indices[n:])
-    if stratified:
-        rng.shuffle(train)
-        rng.shuffle(val)
+    rng.shuffle(train)
+    rng.shuffle(val)
     return train, val
 
 
@@ -65,9 +62,7 @@ def corn_color_dir(root):
     root = Path(root)
     if (root / "raw" / "color").is_dir():
         return root / "raw" / "color"
-    if any((root / name).is_dir() for name in CORN_DIRS):
-        return root
-    return None
+    return root
 
 
 def _corn_records(color):
@@ -150,7 +145,7 @@ def _class_dirs(root):
 
 
 def _folder_samples(root, classes):
-    # 原始加载器只对类别排序，类内保留文件系统枚举顺序。
+    # 仅对类别排序，类内保留文件系统枚举顺序。
     samples = []
     for label, name in enumerate(classes):
         folder = root / name
@@ -161,10 +156,12 @@ def _folder_samples(root, classes):
     return samples
 
 
-def partition_files(root, species, seed, fraction=1.0, stratified=True):
+def partition_files(root, species, seed, fraction=1.0):
     root = Path(root)
-    color = corn_color_dir(root) if species == "corn" else None
-    if color is not None:
+    if species == "corn":
+        color = corn_color_dir(root)
+        if not all((color / name).is_dir() for name in CORN_DIRS):
+            raise ValueError("请提供 PlantVillage 的 raw/color 目录及四个玉米类别。")
         parts = split_corn(_corn_records(color), seed)
         classes = list(CORN_CLASSES)
         protocol = CORN_PROTOCOL
@@ -173,10 +170,10 @@ def partition_files(root, species, seed, fraction=1.0, stratified=True):
         if classes != _class_dirs(root / "test"):
             raise ValueError("train 与 test 的类别目录必须一致。")
         source = _folder_samples(root / "train", classes)
-        train, val = split_train_val_indices([y for _, y in source], seed, stratified=stratified)
+        train, val = split_train_val_indices([y for _, y in source], seed)
         parts = {"train": [source[i] for i in train], "val": [source[i] for i in val],
                  "test": _folder_samples(root / "test", classes)}
-        protocol = "fixed_test_stratified_80_20" if stratified else "fixed_test_shuffled_80_20"
+        protocol = "fixed_test_stratified_80_20"
     parts["train"] = annotation_subset(parts["train"], seed, fraction)
     if not all(parts.values()):
         raise ValueError("训练、验证和测试集均需要图像。")

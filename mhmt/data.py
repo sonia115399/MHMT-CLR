@@ -1,7 +1,6 @@
 import hashlib
 from pathlib import Path
 
-import torch
 from PIL import Image
 from torch.utils.data import Dataset
 
@@ -39,16 +38,9 @@ class SplitDataset(Dataset):
             return self.transform(image.convert("RGB")), label
 
 
-def make_datasets(root, fraction=1.0, *, seed=None, species=None, stratified=True,
-                  train_transform=None, eval_transform=None):
-    if seed is None:
-        seed = torch.initial_seed()
-    parts, classes, protocol = partition_files(root, species, seed, fraction, stratified)
-    if train_transform is None:
-        train_transform = downstream_transform(True)
-    if eval_transform is None:
-        eval_transform = downstream_transform(False)
+def make_datasets(root, fraction=1.0, *, seed, species):
+    parts, classes, protocol = partition_files(root, species, seed, fraction)
     return {
-        name: SplitDataset(rows, classes, train_transform if name == "train" else eval_transform, protocol)
+        name: SplitDataset(rows, classes, downstream_transform(name == "train"), protocol)
         for name, rows in parts.items()
     }, classes

@@ -1,7 +1,7 @@
 {
   "seeds": [21, 42, 123, 1568, 3407],
   "pretrain": {
-    "net": {"epochs": 100, "batch_size": 32, "learning_rate": 0.001, "weight_decay": 0.0, "optimizer": "Adam", "schedule": "constant", "provenance": "epochs_from_paper_other_settings_from_original_code_run"},
+    "net": {"epochs": 100, "batch_size": 32, "learning_rate": 0.001, "weight_decay": 0.0, "optimizer": "Adam", "schedule": "constant"},
     "clr": {"epochs": 1000, "batch_size": 64, "learning_rate": 0.0003, "weight_decay": 0.0001, "temperature": 0.05, "optimizer": "Adam", "schedule": "cosine_epochs"}
   },
   "downstream": {"batch_size": 32, "weight_decay": 0.0001, "step_size": 15, "gamma": 0.85},
