@@ -13,6 +13,6 @@ python code/run.py --data-root data/tomato --output-dir outputs/net_source
 python code/train.py --species corn --data-root data/corn --checkpoint outputs/net_source/source.pth
 ```
 
-`--species` 支持 `corn`、`datepalm`、`tea`；默认运行五个种子。下游保留已有 train/test 目录和原始 80%/20% 随机训练/验证划分。数据、权重、结果均留在本地。
+`--species` 支持 `corn`、`datepalm`、`tea`；默认运行五个种子。数据准备和划分规则见[下游划分](../README.md#下游划分)。数据、权重、结果均留在本地。
 
 完整安装、数据结构、物种设置、评估方式和论文一致性边界见 [主说明](../README.md)。

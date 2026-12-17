@@ -62,7 +62,11 @@ def test_full_pretraining_downstream_and_inference(tmp_path, monkeypatch, method
         metrics = json.loads((branch / "seed_42/metrics.json").read_text())
         assert sum(sum(row) for row in metrics["confusion_matrix"]) == classes
         split = json.loads((branch / "seed_42/split.json").read_text())
-        assert len(split["train"]) == int(0.8 * classes * 2)
+        # 每类两张候选图片，分层后各一张用于训练和验证。
+        assert len(split["train"]) == len(split["val"]) == classes
+        assert not set(split["train"]).intersection(split["val"])
+        assert len(split["test"]) == classes
+        assert all(not Path(name).is_absolute() for rows in split.values() for name in rows)
         monkeypatch.setattr(sys, "argv", arguments)
         with pytest.raises(FileExistsError):
             downstream_main(method)

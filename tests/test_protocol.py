@@ -7,10 +7,10 @@ import pytest
 import torch
 from PIL import Image
 from torch import nn
-from torch.utils.data import DataLoader, TensorDataset, random_split
+from torch.utils.data import DataLoader, TensorDataset
 
 from mhmt.data import make_datasets
-from mhmt.engine import info_nce_loss, seed_everything, summarize, train_branch
+from mhmt.engine import info_nce_loss, summarize, train_branch
 from mhmt.models import MHMT, SourceModel
 from mhmt.transforms import ContrastiveViews, downstream_transform
 
@@ -70,26 +70,26 @@ def test_checkpoint_load_requires_correct_method_and_complete_encoder(tmp_path):
         branch.load_source(path, "clr")
 
 
-def test_original_random_split_is_preserved(tmp_path):
+def test_stratified_folders_and_fixed_test_set(tmp_path):
     for split in ("train", "test"):
         for name in ("a", "b"):
             folder = tmp_path / split / name
             folder.mkdir(parents=True)
             for i in range(5):
                 Image.new("RGB", (300, 260), color=(i * 20, 100, 50)).save(folder / f"{i}.png")
-    seed_everything(42)
-    expected, _ = random_split(range(10), [8, 2])
-    seed_everything(42)
-    datasets, classes = make_datasets(tmp_path)
+    datasets, classes = make_datasets(tmp_path, seed=42)
     assert classes == ["a", "b"]
-    assert datasets["train"].indices == expected.indices
+    assert len(datasets["train"]) == 8
+    assert sorted(y for _, y in datasets["val"].samples) == [0, 1]
     assert len(datasets["test"]) == 10
-    assert set(datasets["train"].indices).isdisjoint(datasets["val"].indices)
+    assert set(datasets["train"].samples).isdisjoint(datasets["val"].samples)
     first = datasets["val"][0][0]
     assert torch.equal(first, datasets["val"][0][0])
-    seed_everything(123)
-    alternate, _ = make_datasets(tmp_path)
-    assert alternate["train"].indices != datasets["train"].indices
+    repeat, _ = make_datasets(tmp_path, seed=42)
+    alternate, _ = make_datasets(tmp_path, seed=123)
+    assert repeat["train"].samples == datasets["train"].samples
+    assert alternate["train"].samples != datasets["train"].samples
+    assert alternate["test"].samples == datasets["test"].samples
 
 
 def test_transforms_and_sample_standard_deviation():

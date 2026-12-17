@@ -13,6 +13,6 @@ python SimCLR/run.py --data-root data/tomato --output-dir outputs/clr_source
 python SimCLR/train.py --species corn --data-root data/corn --checkpoint outputs/clr_source/source.pth
 ```
 
-预训练默认 1000 轮、温度 0.05、batch size 64；投影 MLP 为 512→512→128。下游支持三种物种、五个种子、头尾消融与标注比例实验，保留原始目录式随机划分方案。
+预训练默认 1000 轮、温度 0.05、batch size 64；投影 MLP 为 512→512→128。下游支持三种物种、五个种子、头尾消融与标注比例实验，详见[下游划分](../README.md#下游划分)。
 
 数据、权重、结果均留在本地。完整命令和论文一致性边界见 [主说明](../README.md)。

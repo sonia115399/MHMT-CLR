@@ -1,12 +1,12 @@
 import hashlib
 from pathlib import Path
 
-from torchvision.datasets import ImageFolder
-from torch.utils.data import Subset, random_split
+import torch
+from PIL import Image
+from torch.utils.data import Dataset
 
+from mhmt.splits import IMAGE_EXTENSIONS, partition_files
 from mhmt.transforms import downstream_transform
-
-IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff", ".webp"}
 
 
 def image_files(root):
@@ -23,24 +23,32 @@ def content_hash(path):
     return digest.hexdigest()
 
 
-def make_datasets(root, fraction=1.0):
+class SplitDataset(Dataset):
+    def __init__(self, samples, classes, transform, protocol):
+        self.samples = samples
+        self.classes = classes
+        self.transform = transform
+        self.protocol = protocol
 
-    root = Path(root)
-    train_source = ImageFolder(root / "train", transform=downstream_transform(True))
-    val_source = ImageFolder(root / "train", transform=downstream_transform(False))
-    test = ImageFolder(root / "test", transform=downstream_transform(False))
-    if train_source.class_to_idx != test.class_to_idx:
-        raise ValueError("train 与 test 的类别目录必须一致。")
-    train_size = int(0.8 * len(train_source))
-    train, validation_indices = random_split(train_source, [train_size, len(train_source) - train_size])
+    def __len__(self):
+        return len(self.samples)
 
-    val = Subset(val_source, validation_indices.indices)
-    if fraction < 1.0:
-        selected = []
-        for label in range(len(train_source.classes)):
-            group = [i for i in train.indices if train_source.targets[i] == label]
-            selected.extend(group[:int(len(group) * fraction)])
-        train = Subset(train_source, selected)
-    if not len(train) or not len(val) or not len(test):
-        raise ValueError("训练、验证和测试集均需要图像。")
-    return {"train": train, "val": val, "test": test}, train_source.classes
+    def __getitem__(self, index):
+        path, label = self.samples[index]
+        with Image.open(path) as image:
+            return self.transform(image.convert("RGB")), label
+
+
+def make_datasets(root, fraction=1.0, *, seed=None, species=None, stratified=True,
+                  train_transform=None, eval_transform=None):
+    if seed is None:
+        seed = torch.initial_seed()
+    parts, classes, protocol = partition_files(root, species, seed, fraction, stratified)
+    if train_transform is None:
+        train_transform = downstream_transform(True)
+    if eval_transform is None:
+        eval_transform = downstream_transform(False)
+    return {
+        name: SplitDataset(rows, classes, train_transform if name == "train" else eval_transform, protocol)
+        for name, rows in parts.items()
+    }, classes

@@ -22,7 +22,7 @@ def main():
     from data_aug.contrastive_learning_dataset import ContrastiveLearningDataset
     import os
     import torch
-    from dataprocess.mydataset import MyDataset
+    from mhmt.data import make_datasets
     from dataprocess.augmentation import LeafDiseaseDataAugmentation
     from torchinfo import summary
     from thop import profile
@@ -232,12 +232,11 @@ def main():
     criterion = nn.CrossEntropyLoss()
 
     data_augmentor = LeafDiseaseDataAugmentation()
-    train_dataset = MyDataset(root=str(args.data_root / "train"), transform=data_augmentor.get_transforms('train'))
-    test_dataset = MyDataset(root=str(args.data_root / "test"), transform=data_augmentor.get_transforms('test'))
-
-
-    class_names = train_dataset.classes
-
+    datasets, class_names = make_datasets(
+        args.data_root, seed=args.seed, species=args.species, stratified=args.stratified,
+        train_transform=data_augmentor.get_transforms("train"),
+        eval_transform=data_augmentor.get_transforms("test"),
+    )
 
     class_info = {i: class_names[i] for i in range(len(class_names))}
 
@@ -249,13 +248,9 @@ def main():
 
     print('Class information saved to tea_info.txt file.')
 
-    train_size = int(0.8 * len(train_dataset))
-    val_size = len(train_dataset) - train_size
-    train_dataset, val_dataset = torch.utils.data.random_split(train_dataset, [train_size, val_size])
-
-    train_loader = DataLoader(train_dataset, batch_size=args.batch_size, shuffle=True)
-    val_loader = DataLoader(val_dataset, batch_size=args.batch_size, shuffle=False)
-    test_loader = DataLoader(test_dataset, batch_size=args.batch_size, shuffle=False)
+    train_loader = DataLoader(datasets["train"], batch_size=args.batch_size, shuffle=True)
+    val_loader = DataLoader(datasets["val"], batch_size=args.batch_size, shuffle=False)
+    test_loader = DataLoader(datasets["test"], batch_size=args.batch_size, shuffle=False)
 
     log_parent_dir = str(args.output_dir)
     log_dir = datetime.datetime.now().strftime("%Y-%m-%d-%H-%M-%S")

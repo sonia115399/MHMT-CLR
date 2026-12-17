@@ -45,7 +45,7 @@ def downstream_main(method):
     results = []
     for seed in seeds:
         seed_everything(seed)
-        datasets, classes = make_datasets(args.data_root, args.fraction)
+        datasets, classes = make_datasets(args.data_root, args.fraction, seed=seed, species=args.species)
         if len(classes) != SPECIES[args.species]:
             raise ValueError("数据类别数与物种分支不一致。")
         loaders = {
@@ -61,7 +61,7 @@ def downstream_main(method):
             "method": method, "stage": "downstream", "species": args.species,
             "seed": seed, "classes": classes,
             "source_sha256": source_hash,
-            "split_protocol": "existing_train_test_plus_seeded_random_80_20",
+            "split_protocol": datasets["train"].protocol,
             "use_head": not args.no_head, "use_tail": not args.no_tail,
             "fraction": args.fraction,
         }
@@ -69,12 +69,9 @@ def downstream_main(method):
         run_output.mkdir(parents=True)
 
         split_record = {
-            split: [str(Path(dataset.dataset.samples[i][0]).relative_to(args.data_root))
-                    for i in dataset.indices]
-            for split, dataset in datasets.items() if split != "test"
+            split: [path.relative_to(args.data_root).as_posix() for path, _ in dataset.samples]
+            for split, dataset in datasets.items()
         }
-        split_record["test"] = [str(Path(path).relative_to(args.data_root))
-                                for path, _ in datasets["test"].samples]
         save_json(run_output / "split.json", split_record)
         results.append(train_branch(model, loaders, device, config, run_output, metadata))
     save_json(output / "runs.json", results)

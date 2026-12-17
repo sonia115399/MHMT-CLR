@@ -37,14 +37,14 @@ python -m pytest
 
 ## 数据准备
 
-数据来源对应论文参考文献 [30]–[33]，数据集不随代码发布：
+各数据集需单独下载。
 
 - 番茄：[Tomato leaf disease detection](https://www.kaggle.com/datasets/kaustubhb999/tomatoleaf)，论文源域为 10 类、每类 1,100 张，共 11,000 张。
-- 玉米：[Plant Disease Detection](https://www.kaggle.com/datasets/karagwaanntreasure/plant-disease-detection)，论文为 4 类、7,316 张。
+- 玉米：[PlantVillage](https://github.com/spMohanty/PlantVillage-Dataset/tree/7f7ecc7e1eaca78107e3affe7cb5abd9427e139a/raw/color) 的 4 个玉米类别，共 3,852 张原始彩色图片。
 - 椰枣：[Date Palm data](https://www.kaggle.com/datasets/hadjerhamaidi/date-palm-data)，论文为 3 类、1,200 张。
 - 茶叶：[Tea Sickness Dataset](https://www.kaggle.com/datasets/mexwell/tea-sickness-dataset)，论文为 8 类、885 张。
 
-保持下游原始目录式划分：
+目录结构如下。
 
 ```text
 data/
@@ -52,8 +52,7 @@ data/
     train/<番茄类别名>/<图像>
     test/<番茄类别名>/<图像>
   corn/
-    train/<玉米类别名>/<图像>
-    test/<玉米类别名>/<图像>
+    raw/color/Corn_(maize)___<原始类别名>/<原始文件名>
   datepalm/
     train/<椰枣类别名>/<图像>
     test/<椰枣类别名>/<图像>
@@ -62,7 +61,14 @@ data/
     test/<茶叶类别名>/<图像>
 ```
 
-下游 `train/` 和 `test/` 必须包含相同类别目录。统一入口的类别按目录名排序，名称保存到 checkpoint，评估与预测沿用该顺序。训练与验证使用互不重叠的索引；统一入口的验证和测试使用确定性预处理。
+### 下游划分
+
+两个统一入口共用 [划分代码](mhmt/splits.py)，默认种子为 21、42、123、1568、3407。每个物种的测试集固定。训练时才应用随机增强，验证和测试使用确定性预处理。
+
+- **玉米**的 `--data-root` 指向含 `raw/color` 的目录或直接指向 `raw/color`。程序核对原始文件名和内容，按文件名中的来源标识及解码后的 RGB 像素合并同源样本。每类先用 `20261208 + 类别编号` 选取约 20% 的整组样本作为测试集，再用 `运行种子 + 类别编号` 从其余组中选取约 20% 作为验证集。类别顺序为 Common Rust、Gray Spot、Healthy、Leaf Blight。前四个种子的训练、验证、测试数量为 2,465 / 617 / 770，种子 3407 为 2,464 / 618 / 770。
+- **椰枣和茶叶**保留已有 `test/`，从 `train/` 逐类打乱并用 Python 的 `round(类别数量 * 0.2)` 选取验证样本。类别目录按名称排序，类内沿用 `os.listdir` 枚举顺序。不同机器的枚举顺序可能不同，相同种子不能单独保证相同的文件划分。比较模型时可核对本地生成的 `split.json`。
+
+玉米也兼容已有的 `train/test` 目录，此时沿用椰枣和茶叶的目录式规则。要复现 PlantVillage 的分组划分，请传入上方的原始目录。
 
 番茄源域支持上述 `train/test` 外层目录，也支持 `tomato/<类别>/<图像>`。传入外层目录时，原有 train 与 test 图像合并为论文定义的源域预训练语料，源域目录名称不作为标签。论文源域共 10 类，每类 1,100 张；需要检查这一数量时添加 `--strict-paper-source`。
 
@@ -112,17 +118,19 @@ outputs/clr/corn/head1_tail1_fraction1/seed_42/
 
 ## 消融、评估和预测
 
-表 5 的结构消融通过 `--no-head`、`--no-tail` 或同时添加二者运行。去掉 CNN 尾后保留全局池化与 512→512→C 分类 MLP，编码器仍被冻结。茶叶标注比例可用 `--fraction 0.25`、`0.5`、`0.75`、`1.0` 指定，逐类训练样本数向下取整；这些样本来自当前运行随机得到的训练划分。
+表 5 的结构消融通过 `--no-head`、`--no-tail` 或同时添加二者运行。去掉 CNN 尾后保留全局池化与 512→512→C 分类 MLP，编码器仍被冻结。三个物种均可用 `--fraction` 指定 0.25、0.5、0.75 或 1.0。部分标注实验以 `20261008 + 运行种子` 逐类打乱训练样本，各比例取同一排列的前缀，数量向下取整。
 
 ```bash
 python SimCLR/train.py --species tea --data-root data/tea --checkpoint outputs/clr_source/source.pth --no-head
 
-python scripts/evaluate.py --checkpoint outputs/clr/corn/head1_tail1_fraction1/seed_42/best.pth --data-root data/corn/test
+python scripts/evaluate.py --checkpoint outputs/clr/corn/head1_tail1_fraction1/seed_42/best.pth --data-root data/corn
 
-python scripts/predict.py --checkpoint outputs/clr/corn/head1_tail1_fraction1/seed_42/best.pth --image data/corn/test/Corn___Healthy/example.jpg
+python scripts/predict.py --checkpoint outputs/clr/corn/head1_tail1_fraction1/seed_42/best.pth --image "data/corn/raw/color/Corn_(maize)___healthy/example.jpg"
 ```
 
 ## 原始下游脚本
+
+原始头尾脚本也使用上述划分。目录式数据默认按类分层，只有 `SimCLR/*_cnn.py` 的仅尾部脚本默认对整个训练池洗牌。原始脚本可用 `--stratified` 或 `--no-stratified` 切换目录式划分。
 
 以下六个文件包含完整头尾模型和训练流程。从仓库根目录运行，先额外安装原始脚本依赖：
 
