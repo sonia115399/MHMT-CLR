@@ -14,6 +14,5 @@
     "corn": {"Common Rust": [763, 191, 238], "Gray Spot": [328, 82, 103], "Healthy": [744, 186, 232], "Leaf Blight": [630, 158, 197]},
     "datepalm": {"brown spots": [256, 64, 80], "healthy": [256, 64, 80], "white scale": [256, 64, 80]},
     "tea": {"Anthracnose": [64, 16, 20], "algal leaf": [72, 18, 23], "bird eye spot": [64, 16, 20], "brown blight": [72, 18, 23], "gray light": [64, 16, 20], "healthy": [47, 12, 15], "red leaf spot": [91, 23, 29], "white spot": [90, 23, 29]}
-  },
-  "split_count_overrides": {"corn": {"3407": {"Healthy": [743, 187, 232]}}}
+  }
 }

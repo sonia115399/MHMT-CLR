@@ -27,7 +27,7 @@ python -m pip install -r requirements.txt
 
 **Tomato.** Use 1,100 images per class. When the source has separate `train/` and `test/` folders, the loader combines them for source pretraining.
 
-**Corn.** Preserve the four original PlantVillage corn folders and filenames from revision `7f7ecc7`. The loader checks the files against the source revision and groups images by recoverable source identifier and identical decoded RGB pixels. It selects a fixed test set of 770 images and assigns whole groups to training or validation. The target counts in Table 1 are 2,465 training, 617 validation and 770 test images. Seeds 21, 42, 123 and 1568 meet these counts. Keeping groups intact gives 2,464 training and 618 validation images for seed 3407, with the same 770 test images.
+**Corn.** Preserve the four original PlantVillage corn folders and filenames from revision `7f7ecc7`. The loader checks the files against the source revision and groups images by recoverable source identifier and identical decoded RGB pixels. It selects a fixed test set of 770 images and assigns whole groups to training or validation. The target counts in Table 1 are 2,465 training, 617 validation and 770 test images.
 
 **Date palm and tea.** Keep the fixed test folders. The loader reserves approximately 20% of each remaining class for validation. It sorts class names and preserves the file enumeration order within each class. This order can vary across filesystems, so matching seeds alone cannot guarantee identical image assignments on another machine.
 
